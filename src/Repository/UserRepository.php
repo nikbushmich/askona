@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Database\PreparedStatements;
+use App\User\Credentials;
 use App\User\User;
 use PDOException;
 use RuntimeException;
@@ -43,5 +44,24 @@ final class UserRepository
         }
 
         return new User((int) $id, $email, $name);
+    }
+
+    public function findByEmail(string $email): ?Credentials
+    {
+        $select = $this->db->prepare(
+            'SELECT id, email, name, password_hash FROM users WHERE email = :email',
+        );
+        $select->execute(['email' => $email]);
+        $row = $select->fetch();
+        if (!is_array($row)) {
+            return null;
+        }
+
+        return new Credentials(
+            (int) $row['id'],
+            (string) $row['email'],
+            (string) $row['name'],
+            (string) $row['password_hash'],
+        );
     }
 }

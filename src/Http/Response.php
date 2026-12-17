@@ -9,14 +9,19 @@ use InvalidArgumentException;
 final class Response
 {
     /**
-     * @param array<string, mixed> $body
+     * @param array<string, mixed>|null $body
      * @param array<string, string> $headers
      */
     private function __construct(
         private readonly int $status,
-        private readonly array $body,
+        private readonly ?array $body,
         private array $headers = [],
     ) {
+    }
+
+    public static function noContent(): self
+    {
+        return new self(204, null);
     }
 
     /**
@@ -74,12 +79,20 @@ final class Response
         http_response_code($this->status);
 
         $headers = $this->headers;
-        $headers['Content-Type'] = 'application/json; charset=utf-8';
         $headers['X-Content-Type-Options'] = 'nosniff';
         $headers['Cache-Control'] = 'no-store';
+        if ($this->body !== null) {
+            $headers['Content-Type'] = 'application/json; charset=utf-8';
+        }
 
         foreach ($headers as $name => $value) {
             header($name . ': ' . $value, true);
+        }
+
+        if ($this->body === null) {
+            ini_set('default_mimetype', '');
+            header_remove('Content-Type');
+            return;
         }
 
         echo json_encode(
