@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace App\Http;
 
+use JsonException;
+
 final class Request
 {
     private function __construct(
         private readonly string $method,
         private readonly string $path,
+        private readonly string $contentType,
+        private readonly string $rawBody,
     ) {
     }
 
@@ -29,7 +33,17 @@ final class Request
             $path = '/';
         }
 
-        return new self($method, $path);
+        $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
+        if (!is_string($contentType)) {
+            $contentType = '';
+        }
+
+        $rawBody = file_get_contents('php://input');
+        if ($rawBody === false) {
+            $rawBody = '';
+        }
+
+        return new self($method, $path, $contentType, $rawBody);
     }
 
     public function method(): string
@@ -40,5 +54,28 @@ final class Request
     public function path(): string
     {
         return $this->path;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function jsonObject(): ?array
+    {
+        $mime = strtolower(trim(strtok($this->contentType, ';') ?: ''));
+        if ($mime !== 'application/json') {
+            return null;
+        }
+
+        try {
+            $data = json_decode($this->rawBody, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return null;
+        }
+
+        if (!is_array($data) || array_is_list($data)) {
+            return null;
+        }
+
+        return $data;
     }
 }

@@ -8,7 +8,7 @@ use PDO;
 use PDOStatement;
 use RuntimeException;
 
-final class Connection
+final class Connection implements PreparedStatements
 {
     private function __construct(
         private readonly PDO $pdo,
@@ -41,6 +41,11 @@ final class Connection
     public function prepare(string $sql): PDOStatement
     {
         return $this->pdo->prepare($sql);
+    }
+
+    public function lastInsertId(): string
+    {
+        return $this->pdo->lastInsertId();
     }
 
     public function exec(string $sql): void

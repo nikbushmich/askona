@@ -29,14 +29,25 @@ final class Response
 
     /**
      * @param array<string, string> $headers
+     * @param array<string, string> $fields
      */
-    public static function error(int $status, string $code, string $message, array $headers = []): self
-    {
+    public static function error(
+        int $status,
+        string $code,
+        string $message,
+        array $headers = [],
+        array $fields = [],
+    ): self {
+        $error = [
+            'code' => $code,
+            'message' => $message,
+        ];
+        if ($fields !== []) {
+            $error['fields'] = $fields;
+        }
+
         $response = new self($status, [
-            'error' => [
-                'code' => $code,
-                'message' => $message,
-            ],
+            'error' => $error,
         ]);
 
         foreach ($headers as $name => $value) {
