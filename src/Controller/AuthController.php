@@ -10,6 +10,7 @@ use App\Http\Response;
 use App\Repository\DuplicateEmail;
 use App\Repository\UserRepository;
 use App\Validator\LoginValidator;
+use App\Validator\PasswordChangeValidator;
 use App\Validator\RegistrationValidator;
 
 final class AuthController
@@ -20,6 +21,7 @@ final class AuthController
         private readonly UserRepository $users,
         private readonly RegistrationValidator $registration,
         private readonly LoginValidator $login,
+        private readonly PasswordChangeValidator $passwords,
         private readonly UserSession $session,
     ) {
     }
@@ -81,10 +83,54 @@ final class AuthController
         ]);
     }
 
+    public function changePassword(Request $request): Response
+    {
+        $id = $this->session->id();
+        if ($id === null) {
+            return $this->unauthenticated();
+        }
+
+        $credentials = $this->users->findCredentialsById($id);
+        if ($credentials === null) {
+            return $this->unauthenticated();
+        }
+
+        $payload = $request->jsonObject();
+        if ($payload === null) {
+            return Response::error(400, 'invalid_json', 'Request body must be a JSON object');
+        }
+
+        $change = $this->passwords->check($payload);
+        if ($change->errors !== []) {
+            return Response::error(422, 'validation_failed', 'Validation failed', [], $change->errors);
+        }
+
+        if (!password_verify($change->currentPassword, $credentials->passwordHash)) {
+            return Response::error(401, 'invalid_credentials', 'Invalid password');
+        }
+
+        $this->users->updatePassword(
+            $credentials->id,
+            password_hash($change->newPassword, PASSWORD_DEFAULT),
+        );
+        $this->session->regenerate();
+
+        return Response::json(200, [
+            'id' => $credentials->id,
+            'email' => $credentials->email,
+            'name' => $credentials->name,
+        ]);
+    }
+
     public function logout(): Response
     {
         $this->session->discard();
 
         return Response::noContent();
+    }
+
+    private function unauthenticated(): Response
+    {
+        return Response::error(401, 'unauthenticated', 'Authentication required');
     }
 }

@@ -14,6 +14,7 @@ use App\Middleware\RequireUser;
 use App\Repository\UserRepository;
 use App\Router\Router;
 use App\Validator\LoginValidator;
+use App\Validator\PasswordChangeValidator;
 use App\Validator\PasswordPolicy;
 use App\Validator\ProfileValidator;
 use App\Validator\RegistrationValidator;
@@ -28,6 +29,7 @@ $auth = static function (): AuthController {
         new UserRepository(new LazyConnection()),
         new RegistrationValidator(new PasswordPolicy()),
         new LoginValidator(),
+        new PasswordChangeValidator(new PasswordPolicy()),
         new UserSession(),
     );
 };
@@ -60,6 +62,11 @@ $router->map('GET', '/api/me', static function (Request $request) use ($profile,
 $router->map('PATCH', '/api/me', static function (Request $request) use ($profile, $requireUser): Response {
     return $requireUser->process($request, static function (Request $request) use ($profile): Response {
         return $profile()->update($request);
+    });
+});
+$router->map('PATCH', '/api/me/password', static function (Request $request) use ($auth, $requireUser): Response {
+    return $requireUser->process($request, static function (Request $request) use ($auth): Response {
+        return $auth()->changePassword($request);
     });
 });
 $router->map('DELETE', '/api/me', static function (Request $request) use ($profile, $requireUser): Response {

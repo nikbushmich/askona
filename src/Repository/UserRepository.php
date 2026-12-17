@@ -92,6 +92,17 @@ final class UserRepository
         return $user;
     }
 
+    public function updatePassword(int $id, string $passwordHash): void
+    {
+        $update = $this->db->prepare(
+            'UPDATE users SET password_hash = :password_hash WHERE id = :id',
+        );
+        $update->execute([
+            'password_hash' => $passwordHash,
+            'id' => $id,
+        ]);
+    }
+
     public function delete(int $id): void
     {
         $delete = $this->db->prepare('DELETE FROM users WHERE id = :id');

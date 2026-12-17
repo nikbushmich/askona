@@ -16,6 +16,16 @@ final class UserSession
         $_SESSION[self::USER_ID] = $userId;
     }
 
+    public function regenerate(): void
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            $this->configure();
+            session_start();
+        }
+
+        session_regenerate_id(true);
+    }
+
     public function id(): ?int
     {
         if (!$this->hasCookie()) {
