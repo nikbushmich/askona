@@ -67,15 +67,14 @@ final class Request
         }
 
         try {
-            $data = json_decode($this->rawBody, true, 512, JSON_THROW_ON_ERROR);
+            $decoded = json_decode($this->rawBody, false, 512, JSON_THROW_ON_ERROR);
+            if (!is_object($decoded)) {
+                return null;
+            }
+
+            return json_decode($this->rawBody, true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             return null;
         }
-
-        if (!is_array($data) || array_is_list($data)) {
-            return null;
-        }
-
-        return $data;
     }
 }

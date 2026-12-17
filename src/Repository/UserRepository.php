@@ -29,13 +29,7 @@ final class UserRepository
                 'password_hash' => $passwordHash,
             ]);
         } catch (PDOException $exception) {
-            $driverCode = (int) ($exception->errorInfo[1] ?? 0);
-            $detail = (string) ($exception->errorInfo[2] ?? '');
-            if ($driverCode === 1062 && str_contains($detail, 'users_email_unique')) {
-                throw new DuplicateEmail();
-            }
-
-            throw $exception;
+            $this->rethrow($exception);
         }
 
         $id = $this->db->lastInsertId();
@@ -63,5 +57,48 @@ final class UserRepository
             (string) $row['name'],
             (string) $row['password_hash'],
         );
+    }
+
+    public function findById(int $id): ?User
+    {
+        $select = $this->db->prepare(
+            'SELECT id, email, name FROM users WHERE id = :id',
+        );
+        $select->execute(['id' => $id]);
+        $row = $select->fetch();
+        if (!is_array($row)) {
+            return null;
+        }
+
+        return new User((int) $row['id'], (string) $row['email'], (string) $row['name']);
+    }
+
+    public function update(User $user): User
+    {
+        try {
+            $update = $this->db->prepare(
+                'UPDATE users SET email = :email, name = :name WHERE id = :id',
+            );
+            $update->execute([
+                'email' => $user->email,
+                'name' => $user->name,
+                'id' => $user->id,
+            ]);
+        } catch (PDOException $exception) {
+            $this->rethrow($exception);
+        }
+
+        return $user;
+    }
+
+    private function rethrow(PDOException $exception): never
+    {
+        $driverCode = (int) ($exception->errorInfo[1] ?? 0);
+        $detail = (string) ($exception->errorInfo[2] ?? '');
+        if ($driverCode === 1062 && str_contains($detail, 'users_email_unique')) {
+            throw new DuplicateEmail();
+        }
+
+        throw $exception;
     }
 }

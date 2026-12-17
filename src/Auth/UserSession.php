@@ -10,10 +10,31 @@ final class UserSession
 
     public function start(int $userId): void
     {
-        $this->configure(sendCookie: true);
+        $this->configure();
         session_start();
         session_regenerate_id(true);
         $_SESSION[self::USER_ID] = $userId;
+    }
+
+    public function id(): ?int
+    {
+        if (!$this->hasCookie()) {
+            return null;
+        }
+
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            $this->configure();
+            session_start();
+        }
+
+        $id = $_SESSION[self::USER_ID] ?? null;
+        if (is_int($id) && $id > 0) {
+            return $id;
+        }
+
+        $this->drop();
+
+        return null;
     }
 
     public function discard(): void
@@ -22,10 +43,9 @@ final class UserSession
             return;
         }
 
-        $this->configure(sendCookie: false);
+        $this->configure();
         session_start();
-        $_SESSION = [];
-        session_destroy();
+        $this->drop();
         setcookie(session_name(), '', [
             'expires' => time() - 42000,
             'path' => '/',
@@ -42,12 +62,19 @@ final class UserSession
         return is_string($value) && $value !== '';
     }
 
-    private function configure(bool $sendCookie): void
+    private function drop(): void
+    {
+        $_SESSION = [];
+        session_destroy();
+        header_remove('Set-Cookie');
+    }
+
+    private function configure(): void
     {
         ini_set('session.use_strict_mode', '1');
         ini_set('session.use_only_cookies', '1');
         ini_set('session.cache_limiter', '');
-        ini_set('session.use_cookies', $sendCookie ? '1' : '0');
+        ini_set('session.use_cookies', '1');
         session_set_cookie_params([
             'lifetime' => 0,
             'path' => '/',

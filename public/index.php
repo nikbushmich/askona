@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 use App\Auth\UserSession;
 use App\Controller\AuthController;
+use App\Controller\ProfileController;
 use App\Database\LazyConnection;
 use App\Http\Request;
 use App\Http\Response;
 use App\Middleware\ErrorHandler;
 use App\Middleware\Pipeline;
+use App\Middleware\RequireUser;
 use App\Repository\UserRepository;
 use App\Router\Router;
 use App\Validator\LoginValidator;
 use App\Validator\PasswordPolicy;
+use App\Validator\ProfileValidator;
 use App\Validator\RegistrationValidator;
 
 ini_set('display_errors', '0');
@@ -29,6 +32,16 @@ $auth = static function (): AuthController {
     );
 };
 
+$profile = static function (): ProfileController {
+    return new ProfileController(
+        new UserRepository(new LazyConnection()),
+        new ProfileValidator(),
+        new UserSession(),
+    );
+};
+
+$requireUser = new RequireUser(new UserSession());
+
 $router = new Router();
 $router->map('POST', '/api/register', static function (Request $request) use ($auth): Response {
     return $auth()->register($request);
@@ -38,6 +51,16 @@ $router->map('POST', '/api/login', static function (Request $request) use ($auth
 });
 $router->map('POST', '/api/logout', static function () use ($auth): Response {
     return $auth()->logout();
+});
+$router->map('GET', '/api/me', static function (Request $request) use ($profile, $requireUser): Response {
+    return $requireUser->process($request, static function () use ($profile): Response {
+        return $profile()->show();
+    });
+});
+$router->map('PATCH', '/api/me', static function (Request $request) use ($profile, $requireUser): Response {
+    return $requireUser->process($request, static function (Request $request) use ($profile): Response {
+        return $profile()->update($request);
+    });
 });
 
 $pipeline = new Pipeline([
