@@ -7,8 +7,11 @@ namespace App\Controller;
 use App\Auth\UserSession;
 use App\Http\Request;
 use App\Http\Response;
+use App\Repository\AuthAttemptRepository;
 use App\Repository\DuplicateEmail;
 use App\Repository\UserRepository;
+use DateTimeImmutable;
+use DateTimeZone;
 use App\Validator\LoginValidator;
 use App\Validator\PasswordChangeValidator;
 use App\Validator\RegistrationValidator;
@@ -23,6 +26,7 @@ final class AuthController
         private readonly LoginValidator $login,
         private readonly PasswordChangeValidator $passwords,
         private readonly UserSession $session,
+        private readonly AuthAttemptRepository $attempts,
     ) {
     }
 
@@ -70,8 +74,17 @@ final class AuthController
         $credentials = $this->users->findByEmail($login->email);
         $hash = $credentials?->passwordHash ?? self::DUMMY_HASH;
         $valid = password_verify($login->password, $hash) && $credentials !== null;
+        $ip = $request->clientIp();
         if (!$valid || $credentials === null) {
+            if ($ip !== null) {
+                $this->attempts->add($ip, AuthAttemptRepository::LOGIN, new DateTimeImmutable('now', new DateTimeZone('UTC')));
+            }
+
             return Response::error(401, 'invalid_credentials', 'Invalid email or password');
+        }
+
+        if ($ip !== null) {
+            $this->attempts->clear($ip, AuthAttemptRepository::LOGIN);
         }
 
         $this->session->start($credentials->id);

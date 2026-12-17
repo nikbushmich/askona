@@ -8,12 +8,46 @@ final class UserSession
 {
     private const USER_ID = 'user_id';
 
+    private const CSRF = 'csrf_token';
+
     public function start(int $userId): void
     {
-        $this->configure();
-        session_start();
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            $this->configure();
+            session_start();
+        }
+
         session_regenerate_id(true);
         $_SESSION[self::USER_ID] = $userId;
+    }
+
+    public function issueToken(): string
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            $this->configure();
+            session_start();
+        }
+
+        $token = bin2hex(random_bytes(32));
+        $_SESSION[self::CSRF] = $token;
+
+        return $token;
+    }
+
+    public function consumeToken(string $token): bool
+    {
+        if (!$this->resume() || $token === '') {
+            return false;
+        }
+
+        $stored = $_SESSION[self::CSRF] ?? null;
+        if (!is_string($stored) || $stored === '' || !hash_equals($stored, $token)) {
+            return false;
+        }
+
+        unset($_SESSION[self::CSRF]);
+
+        return true;
     }
 
     public function regenerate(): void
@@ -28,21 +62,14 @@ final class UserSession
 
     public function id(): ?int
     {
-        if (!$this->hasCookie()) {
+        if (!$this->resume()) {
             return null;
-        }
-
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            $this->configure();
-            session_start();
         }
 
         $id = $_SESSION[self::USER_ID] ?? null;
         if (is_int($id) && $id > 0) {
             return $id;
         }
-
-        $this->drop();
 
         return null;
     }
@@ -66,6 +93,27 @@ final class UserSession
             'httponly' => true,
             'samesite' => 'Lax',
         ]);
+    }
+
+    private function resume(): bool
+    {
+        if (!$this->hasCookie()) {
+            return false;
+        }
+
+        $cookie = $_COOKIE[session_name()];
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            $this->configure();
+            session_start();
+        }
+
+        if (!is_string($cookie) || $cookie !== session_id()) {
+            $this->drop();
+
+            return false;
+        }
+
+        return true;
     }
 
     private function hasCookie(): bool
