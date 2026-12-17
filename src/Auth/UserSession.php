@@ -43,8 +43,11 @@ final class UserSession
             return;
         }
 
-        $this->configure();
-        session_start();
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            $this->configure();
+            session_start();
+        }
+
         $this->drop();
         setcookie(session_name(), '', [
             'expires' => time() - 42000,

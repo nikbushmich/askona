@@ -10,7 +10,7 @@ use InvalidArgumentException;
 
 final class Router
 {
-    private const METHODS = ['GET', 'POST', 'PATCH'];
+    private const METHODS = ['GET', 'POST', 'PATCH', 'DELETE'];
 
     /** @var array<string, array<string, callable(Request): Response>> */
     private array $routes = [];

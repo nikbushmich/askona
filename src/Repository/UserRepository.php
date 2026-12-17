@@ -46,17 +46,18 @@ final class UserRepository
             'SELECT id, email, name, password_hash FROM users WHERE email = :email',
         );
         $select->execute(['email' => $email]);
-        $row = $select->fetch();
-        if (!is_array($row)) {
-            return null;
-        }
 
-        return new Credentials(
-            (int) $row['id'],
-            (string) $row['email'],
-            (string) $row['name'],
-            (string) $row['password_hash'],
+        return $this->credentials($select->fetch());
+    }
+
+    public function findCredentialsById(int $id): ?Credentials
+    {
+        $select = $this->db->prepare(
+            'SELECT id, email, name, password_hash FROM users WHERE id = :id',
         );
+        $select->execute(['id' => $id]);
+
+        return $this->credentials($select->fetch());
     }
 
     public function findById(int $id): ?User
@@ -89,6 +90,26 @@ final class UserRepository
         }
 
         return $user;
+    }
+
+    public function delete(int $id): void
+    {
+        $delete = $this->db->prepare('DELETE FROM users WHERE id = :id');
+        $delete->execute(['id' => $id]);
+    }
+
+    private function credentials(mixed $row): ?Credentials
+    {
+        if (!is_array($row)) {
+            return null;
+        }
+
+        return new Credentials(
+            (int) $row['id'],
+            (string) $row['email'],
+            (string) $row['name'],
+            (string) $row['password_hash'],
+        );
     }
 
     private function rethrow(PDOException $exception): never

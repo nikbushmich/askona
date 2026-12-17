@@ -64,6 +64,40 @@ final class ProfileController
         return $this->user($saved);
     }
 
+    public function delete(Request $request): Response
+    {
+        $id = $this->session->id();
+        if ($id === null) {
+            return $this->unauthenticated();
+        }
+
+        $credentials = $this->users->findCredentialsById($id);
+        if ($credentials === null) {
+            return $this->unauthenticated();
+        }
+
+        $payload = $request->jsonObject();
+        if ($payload === null) {
+            return Response::error(400, 'invalid_json', 'Request body must be a JSON object');
+        }
+
+        $password = $payload['password'] ?? null;
+        if (!is_string($password) || $password === '') {
+            return Response::error(422, 'validation_failed', 'Validation failed', [], [
+                'password' => 'Password is required',
+            ]);
+        }
+
+        if (!password_verify($password, $credentials->passwordHash)) {
+            return Response::error(401, 'invalid_credentials', 'Invalid password');
+        }
+
+        $this->users->delete($credentials->id);
+        $this->session->discard();
+
+        return Response::noContent();
+    }
+
     private function current(): ?User
     {
         $id = $this->session->id();

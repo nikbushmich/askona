@@ -62,6 +62,11 @@ $router->map('PATCH', '/api/me', static function (Request $request) use ($profil
         return $profile()->update($request);
     });
 });
+$router->map('DELETE', '/api/me', static function (Request $request) use ($profile, $requireUser): Response {
+    return $requireUser->process($request, static function (Request $request) use ($profile): Response {
+        return $profile()->delete($request);
+    });
+});
 
 $pipeline = new Pipeline([
     new ErrorHandler(),
