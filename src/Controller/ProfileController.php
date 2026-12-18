@@ -51,6 +51,23 @@ final class ProfileController
             return Response::error(422, 'validation_failed', 'Name or email is required');
         }
 
+        if ($profile->email !== null && $profile->email !== $user->email) {
+            $password = $payload['current_password'] ?? null;
+            if (!is_string($password) || $password === '') {
+                return Response::error(422, 'validation_failed', 'Validation failed', [], [
+                    'current_password' => 'Current password is required',
+                ]);
+            }
+
+            $credentials = $this->users->findCredentialsById($user->id);
+            if ($credentials === null) {
+                return $this->unauthenticated();
+            }
+            if (!password_verify($password, $credentials->passwordHash)) {
+                return Response::error(401, 'invalid_credentials', 'Invalid password');
+            }
+        }
+
         try {
             $saved = $this->users->update(new User(
                 $user->id,

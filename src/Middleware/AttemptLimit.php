@@ -28,11 +28,14 @@ final class AttemptLimit implements Middleware
 
         $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $since = $now->modify('-' . AuthAttemptRepository::WINDOW_SECONDS . ' seconds');
-        $this->attempts->forgetOlderThan($ip, $this->action, $since);
+        $this->attempts->forgetOlderThan($since);
         $count = $this->attempts->countSince($ip, $this->action, $since);
         if ($count >= AuthAttemptRepository::LIMIT) {
             return Response::error(429, 'too_many_requests', 'Too many attempts', [
-                'Retry-After' => (string) $this->retryAfter($ip, $since, $now),
+                'Retry-After' => (string) $this->attempts->lockSeconds(
+                    $this->attempts->oldestSince($ip, $this->action, $since),
+                    $now,
+                ),
             ]);
         }
 
@@ -41,17 +44,5 @@ final class AttemptLimit implements Middleware
         }
 
         return $next($request);
-    }
-
-    private function retryAfter(string $ip, DateTimeImmutable $since, DateTimeImmutable $now): int
-    {
-        $oldest = $this->attempts->oldestSince($ip, $this->action, $since);
-        if ($oldest === null) {
-            return AuthAttemptRepository::WINDOW_SECONDS;
-        }
-
-        $seconds = $oldest->modify('+' . AuthAttemptRepository::WINDOW_SECONDS . ' seconds')->getTimestamp() - $now->getTimestamp();
-
-        return $seconds > 0 ? $seconds : 1;
     }
 }

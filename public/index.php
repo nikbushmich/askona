@@ -30,13 +30,14 @@ require dirname(__DIR__) . '/src/autoload.php';
 
 $db = new LazyConnection();
 $attempts = new AuthAttemptRepository($db);
+$users = new UserRepository($db);
 $session = new UserSession();
 $csrf = new RequireCsrf($session);
-$requireUser = new RequireUser($session);
+$requireUser = new RequireUser($session, $users);
 
-$auth = static function () use ($db, $attempts, $session): AuthController {
+$auth = static function () use ($users, $attempts, $session): AuthController {
     return new AuthController(
-        new UserRepository($db),
+        $users,
         new RegistrationValidator(new PasswordPolicy()),
         new LoginValidator(),
         new PasswordChangeValidator(new PasswordPolicy()),
@@ -45,9 +46,9 @@ $auth = static function () use ($db, $attempts, $session): AuthController {
     );
 };
 
-$profile = static function () use ($db, $session): ProfileController {
+$profile = static function () use ($users, $session): ProfileController {
     return new ProfileController(
-        new UserRepository($db),
+        $users,
         new ProfileValidator(),
         $session,
     );
@@ -68,9 +69,12 @@ $limit = static function (string $action, bool $record) use ($attempts): Attempt
 };
 
 $router = new Router();
-$router->map('GET', '/api/csrf', static function (Request $request) use ($csrfToken): Response {
-    return $csrfToken->show();
-});
+$router->map('GET', '/api/csrf', $guard(
+    [$limit(AuthAttemptRepository::CSRF, true)],
+    static function (Request $request) use ($csrfToken): Response {
+        return $csrfToken->show();
+    },
+));
 $router->map('POST', '/api/register', $guard(
     [$csrf, $limit(AuthAttemptRepository::REGISTER, true)],
     static function (Request $request) use ($auth): Response {

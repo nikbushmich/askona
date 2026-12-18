@@ -11,6 +11,7 @@ final class Credentials
         public readonly string $email,
         public readonly string $name,
         public readonly string $passwordHash,
+        public readonly int $sessionVersion,
     ) {
     }
 }

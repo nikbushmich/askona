@@ -8,9 +8,11 @@ final class UserSession
 {
     private const USER_ID = 'user_id';
 
+    private const VERSION = 'session_version';
+
     private const CSRF = 'csrf_token';
 
-    public function start(int $userId): void
+    public function start(int $userId, int $sessionVersion): void
     {
         if (session_status() !== PHP_SESSION_ACTIVE) {
             $this->configure();
@@ -19,6 +21,23 @@ final class UserSession
 
         session_regenerate_id(true);
         $_SESSION[self::USER_ID] = $userId;
+        $_SESSION[self::VERSION] = $sessionVersion;
+    }
+
+    public function version(): ?int
+    {
+        if (!$this->resume()) {
+            return null;
+        }
+
+        $version = $_SESSION[self::VERSION] ?? null;
+
+        return is_int($version) && $version > 0 ? $version : null;
+    }
+
+    public function rememberVersion(int $sessionVersion): void
+    {
+        $_SESSION[self::VERSION] = $sessionVersion;
     }
 
     public function issueToken(): string

@@ -10,11 +10,11 @@ use App\Http\Response;
 use App\Repository\AuthAttemptRepository;
 use App\Repository\DuplicateEmail;
 use App\Repository\UserRepository;
-use DateTimeImmutable;
-use DateTimeZone;
 use App\Validator\LoginValidator;
 use App\Validator\PasswordChangeValidator;
 use App\Validator\RegistrationValidator;
+use DateTimeImmutable;
+use DateTimeZone;
 
 final class AuthController
 {
@@ -71,23 +71,26 @@ final class AuthController
             return Response::error(422, 'validation_failed', 'Validation failed', [], $login->errors);
         }
 
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $since = $now->modify('-' . AuthAttemptRepository::WINDOW_SECONDS . ' seconds');
+        if ($this->attempts->countSubjectSince($login->email, AuthAttemptRepository::LOGIN, $since) >= AuthAttemptRepository::LIMIT) {
+            return $this->tooMany($this->attempts->oldestSubjectSince($login->email, AuthAttemptRepository::LOGIN, $since), $now);
+        }
+
         $credentials = $this->users->findByEmail($login->email);
         $hash = $credentials?->passwordHash ?? self::DUMMY_HASH;
         $valid = password_verify($login->password, $hash) && $credentials !== null;
         $ip = $request->clientIp();
         if (!$valid || $credentials === null) {
             if ($ip !== null) {
-                $this->attempts->add($ip, AuthAttemptRepository::LOGIN, new DateTimeImmutable('now', new DateTimeZone('UTC')));
+                $this->attempts->add($ip, AuthAttemptRepository::LOGIN, $now, $login->email);
             }
 
             return Response::error(401, 'invalid_credentials', 'Invalid email or password');
         }
 
-        if ($ip !== null) {
-            $this->attempts->clear($ip, AuthAttemptRepository::LOGIN);
-        }
-
-        $this->session->start($credentials->id);
+        $this->attempts->clearSubject($login->email, AuthAttemptRepository::LOGIN);
+        $this->session->start($credentials->id, $credentials->sessionVersion);
 
         return Response::json(200, [
             'id' => $credentials->id,
@@ -122,10 +125,15 @@ final class AuthController
             return Response::error(401, 'invalid_credentials', 'Invalid password');
         }
 
-        $this->users->updatePassword(
+        $version = $this->users->updatePassword(
             $credentials->id,
             password_hash($change->newPassword, PASSWORD_DEFAULT),
         );
+        if ($version === null) {
+            return $this->unauthenticated();
+        }
+
+        $this->session->rememberVersion($version);
         $this->session->regenerate();
 
         return Response::json(200, [
@@ -145,5 +153,12 @@ final class AuthController
     private function unauthenticated(): Response
     {
         return Response::error(401, 'unauthenticated', 'Authentication required');
+    }
+
+    private function tooMany(?DateTimeImmutable $oldest, DateTimeImmutable $now): Response
+    {
+        return Response::error(429, 'too_many_requests', 'Too many attempts', [
+            'Retry-After' => (string) $this->attempts->lockSeconds($oldest, $now),
+        ]);
     }
 }

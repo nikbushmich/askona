@@ -43,7 +43,7 @@ final class UserRepository
     public function findByEmail(string $email): ?Credentials
     {
         $select = $this->db->prepare(
-            'SELECT id, email, name, password_hash FROM users WHERE email = :email',
+            'SELECT id, email, name, password_hash, session_version FROM users WHERE email = :email',
         );
         $select->execute(['email' => $email]);
 
@@ -53,7 +53,7 @@ final class UserRepository
     public function findCredentialsById(int $id): ?Credentials
     {
         $select = $this->db->prepare(
-            'SELECT id, email, name, password_hash FROM users WHERE id = :id',
+            'SELECT id, email, name, password_hash, session_version FROM users WHERE id = :id',
         );
         $select->execute(['id' => $id]);
 
@@ -74,6 +74,18 @@ final class UserRepository
         return new User((int) $row['id'], (string) $row['email'], (string) $row['name']);
     }
 
+    public function sessionVersion(int $id): ?int
+    {
+        $select = $this->db->prepare('SELECT session_version FROM users WHERE id = :id');
+        $select->execute(['id' => $id]);
+        $row = $select->fetch();
+        if (!is_array($row)) {
+            return null;
+        }
+
+        return (int) $row['session_version'];
+    }
+
     public function update(User $user): User
     {
         try {
@@ -92,15 +104,17 @@ final class UserRepository
         return $user;
     }
 
-    public function updatePassword(int $id, string $passwordHash): void
+    public function updatePassword(int $id, string $passwordHash): ?int
     {
         $update = $this->db->prepare(
-            'UPDATE users SET password_hash = :password_hash WHERE id = :id',
+            'UPDATE users SET password_hash = :password_hash, session_version = session_version + 1 WHERE id = :id',
         );
         $update->execute([
             'password_hash' => $passwordHash,
             'id' => $id,
         ]);
+
+        return $this->sessionVersion($id);
     }
 
     public function delete(int $id): void
@@ -120,6 +134,7 @@ final class UserRepository
             (string) $row['email'],
             (string) $row['name'],
             (string) $row['password_hash'],
+            (int) $row['session_version'],
         );
     }
 
