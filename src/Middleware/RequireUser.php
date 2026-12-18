@@ -36,6 +36,6 @@ final class RequireUser implements Middleware
 
     private function unauthenticated(): Response
     {
-        return Response::error(401, 'unauthenticated', 'Authentication required');
+        return Response::error(401, 'unauthenticated', 'Нужно войти');
     }
 }

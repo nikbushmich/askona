@@ -38,10 +38,10 @@ final class Router
     {
         $allowed = $this->routes[$request->path()] ?? null;
         if ($allowed === null) {
-            return Response::error(404, 'not_found', 'Not found');
+            return Response::error(404, 'not_found', 'Не найдено');
         }
         if (!isset($allowed[$request->method()])) {
-            return Response::error(405, 'method_not_allowed', 'Method not allowed', [
+            return Response::error(405, 'method_not_allowed', 'Метод не поддерживается', [
                 'Allow' => implode(', ', array_keys($allowed)),
             ]);
         }

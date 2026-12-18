@@ -17,18 +17,30 @@ final class LoginValidator
 
         $rawEmail = $input['email'] ?? null;
         if (!is_string($rawEmail) || trim($rawEmail) === '') {
-            $errors['email'] = 'Email is required';
+            $errors['email'] = 'Укажите почту';
         } else {
             $email = strtolower(trim($rawEmail));
+            if (self::length($email) > 255) {
+                $errors['email'] = 'Некорректный адрес';
+            }
         }
 
         $rawPassword = $input['password'] ?? null;
         if (!is_string($rawPassword) || $rawPassword === '') {
-            $errors['password'] = 'Password is required';
+            $errors['password'] = 'Укажите пароль';
+        } elseif (strlen($rawPassword) > PasswordPolicy::MAX_BYTES) {
+            $errors['password'] = 'Пароль слишком длинный';
         } else {
             $password = $rawPassword;
         }
 
         return new LoginCheck($errors, $email, $password);
+    }
+
+    private static function length(string $value): int
+    {
+        $count = preg_match_all('/./u', $value);
+
+        return $count === false ? 0 : $count;
     }
 }

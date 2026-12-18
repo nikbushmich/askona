@@ -19,7 +19,7 @@ final class RequireCsrf implements Middleware
     {
         $token = $request->header('X-CSRF-Token');
         if ($token === null || !$this->session->consumeToken($token)) {
-            return Response::error(419, 'csrf_failed', 'CSRF token is invalid');
+            return Response::error(419, 'csrf_failed', 'Сессия устарела. Повторите действие.');
         }
 
         return $next($request);

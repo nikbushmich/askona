@@ -34,13 +34,15 @@ final class AuthController
     {
         $payload = $request->jsonObject();
         if ($payload === null) {
-            return Response::error(400, 'invalid_json', 'Request body must be a JSON object');
+            return Response::error(400, 'invalid_json', 'Некорректный запрос');
         }
 
         $registration = $this->registration->check($payload);
         if ($registration->errors !== []) {
-            return Response::error(422, 'validation_failed', 'Validation failed', [], $registration->errors);
+            return Response::error(422, 'validation_failed', 'Проверка не пройдена', [], $registration->errors);
         }
+
+        $this->note($request, AuthAttemptRepository::REGISTER);
 
         try {
             $user = $this->users->add(
@@ -49,7 +51,7 @@ final class AuthController
                 password_hash($registration->password, PASSWORD_DEFAULT),
             );
         } catch (DuplicateEmail) {
-            return Response::error(409, 'email_taken', 'Email is already registered');
+            return Response::error(409, 'email_taken', 'Эта почта уже зарегистрирована');
         }
 
         return Response::json(201, [
@@ -63,33 +65,35 @@ final class AuthController
     {
         $payload = $request->jsonObject();
         if ($payload === null) {
-            return Response::error(400, 'invalid_json', 'Request body must be a JSON object');
+            return Response::error(400, 'invalid_json', 'Некорректный запрос');
         }
 
         $login = $this->login->check($payload);
         if ($login->errors !== []) {
-            return Response::error(422, 'validation_failed', 'Validation failed', [], $login->errors);
+            return Response::error(422, 'validation_failed', 'Проверка не пройдена', [], $login->errors);
+        }
+
+        $ip = $request->clientIp();
+        if ($ip === null) {
+            return Response::error(500, 'internal_error', 'Не получилось выполнить запрос');
         }
 
         $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $since = $now->modify('-' . AuthAttemptRepository::WINDOW_SECONDS . ' seconds');
-        if ($this->attempts->countSubjectSince($login->email, AuthAttemptRepository::LOGIN, $since) >= AuthAttemptRepository::LIMIT) {
-            return $this->tooMany($this->attempts->oldestSubjectSince($login->email, AuthAttemptRepository::LOGIN, $since), $now);
+        if ($this->attempts->countSubjectSince($ip, $login->email, AuthAttemptRepository::LOGIN, $since) >= AuthAttemptRepository::LIMIT) {
+            return $this->tooMany($this->attempts->oldestSubjectSince($ip, $login->email, AuthAttemptRepository::LOGIN, $since), $now);
         }
 
         $credentials = $this->users->findByEmail($login->email);
         $hash = $credentials?->passwordHash ?? self::DUMMY_HASH;
         $valid = password_verify($login->password, $hash) && $credentials !== null;
-        $ip = $request->clientIp();
         if (!$valid || $credentials === null) {
-            if ($ip !== null) {
-                $this->attempts->add($ip, AuthAttemptRepository::LOGIN, $now, $login->email);
-            }
+            $this->attempts->add($ip, AuthAttemptRepository::LOGIN, $now, $login->email);
 
-            return Response::error(401, 'invalid_credentials', 'Invalid email or password');
+            return Response::error(401, 'invalid_credentials', 'Неверная почта или пароль');
         }
 
-        $this->attempts->clearSubject($login->email, AuthAttemptRepository::LOGIN);
+        $this->attempts->clearSubject($ip, $login->email, AuthAttemptRepository::LOGIN);
         $this->session->start($credentials->id, $credentials->sessionVersion);
 
         return Response::json(200, [
@@ -113,16 +117,18 @@ final class AuthController
 
         $payload = $request->jsonObject();
         if ($payload === null) {
-            return Response::error(400, 'invalid_json', 'Request body must be a JSON object');
+            return Response::error(400, 'invalid_json', 'Некорректный запрос');
         }
 
         $change = $this->passwords->check($payload);
         if ($change->errors !== []) {
-            return Response::error(422, 'validation_failed', 'Validation failed', [], $change->errors);
+            return Response::error(422, 'validation_failed', 'Проверка не пройдена', [], $change->errors);
         }
 
         if (!password_verify($change->currentPassword, $credentials->passwordHash)) {
-            return Response::error(401, 'invalid_credentials', 'Invalid password');
+            $this->note($request, AuthAttemptRepository::PASSWORD);
+
+            return Response::error(401, 'invalid_credentials', 'Неверный пароль');
         }
 
         $version = $this->users->updatePassword(
@@ -150,15 +156,25 @@ final class AuthController
         return Response::noContent();
     }
 
+    private function note(Request $request, string $action): void
+    {
+        $ip = $request->clientIp();
+        if ($ip === null) {
+            return;
+        }
+
+        $this->attempts->add($ip, $action, new DateTimeImmutable('now', new DateTimeZone('UTC')));
+    }
+
     private function unauthenticated(): Response
     {
-        return Response::error(401, 'unauthenticated', 'Authentication required');
+        return Response::error(401, 'unauthenticated', 'Нужно войти');
     }
 
     private function tooMany(?DateTimeImmutable $oldest, DateTimeImmutable $now): Response
     {
-        return Response::error(429, 'too_many_requests', 'Too many attempts', [
-            'Retry-After' => (string) $this->attempts->lockSeconds($oldest, $now),
+        return Response::error(429, 'too_many_requests', 'Слишком много попыток. Подождите.', [
+            'Retry-After' => (string) $this->attempts->lockSeconds($oldest, $now, AuthAttemptRepository::WINDOW_SECONDS),
         ]);
     }
 }

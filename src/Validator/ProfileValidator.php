@@ -18,11 +18,11 @@ final class ProfileValidator
         if (array_key_exists('email', $input)) {
             $rawEmail = $input['email'];
             if (!is_string($rawEmail) || trim($rawEmail) === '') {
-                $errors['email'] = 'Email is required';
+                $errors['email'] = 'Укажите почту';
             } else {
                 $email = strtolower(trim($rawEmail));
                 if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || self::length($email) > 255) {
-                    $errors['email'] = 'Email is invalid';
+                    $errors['email'] = 'Некорректный адрес';
                     $email = null;
                 }
             }
@@ -31,11 +31,11 @@ final class ProfileValidator
         if (array_key_exists('name', $input)) {
             $rawName = $input['name'];
             if (!is_string($rawName) || trim($rawName) === '') {
-                $errors['name'] = 'Name is required';
+                $errors['name'] = 'Укажите имя';
             } else {
                 $name = trim($rawName);
                 if (self::length($name) > 255) {
-                    $errors['name'] = 'Name is too long';
+                    $errors['name'] = 'Имя слишком длинное';
                     $name = null;
                 }
             }

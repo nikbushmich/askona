@@ -22,19 +22,21 @@ final class PasswordChangeValidator
 
         $rawCurrent = $input['current_password'] ?? null;
         if (!is_string($rawCurrent) || $rawCurrent === '') {
-            $errors['current_password'] = 'Current password is required';
+            $errors['current_password'] = 'Укажите текущий пароль';
+        } elseif (strlen($rawCurrent) > PasswordPolicy::MAX_BYTES) {
+            $errors['current_password'] = 'Пароль слишком длинный';
         } else {
             $currentPassword = $rawCurrent;
         }
 
         $rawNew = $input['new_password'] ?? null;
         if (!is_string($rawNew) || $rawNew === '') {
-            $errors['new_password'] = 'New password is required';
+            $errors['new_password'] = 'Укажите новый пароль';
         } else {
             $newPassword = $rawNew;
             $violations = $this->passwords->violations($newPassword);
             if ($violations !== []) {
-                $errors['new_password'] = implode(' ', $violations);
+                $errors['new_password'] = implode("\n", $violations);
             }
         }
 

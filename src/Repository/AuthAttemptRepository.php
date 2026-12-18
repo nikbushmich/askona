@@ -26,6 +26,10 @@ final class AuthAttemptRepository
 
     public const WINDOW_SECONDS = 900;
 
+    public const CSRF_LIMIT = 30;
+
+    public const CSRF_WINDOW_SECONDS = 60;
+
     public function __construct(
         private readonly PreparedStatements $db,
     ) {
@@ -52,12 +56,13 @@ final class AuthAttemptRepository
         return is_array($row) ? (int) $row['attempts'] : 0;
     }
 
-    public function countSubjectSince(string $subject, string $action, DateTimeImmutable $since): int
+    public function countSubjectSince(string $ip, string $subject, string $action, DateTimeImmutable $since): int
     {
         $select = $this->db->prepare(
-            'SELECT COUNT(*) AS attempts FROM auth_attempts WHERE subject = :subject AND action = :action AND created_at >= :since',
+            'SELECT COUNT(*) AS attempts FROM auth_attempts WHERE ip = :ip AND subject = :subject AND action = :action AND created_at >= :since',
         );
         $select->execute([
+            'ip' => $ip,
             'subject' => $subject,
             'action' => $action,
             'since' => $this->stamp($since),
@@ -85,12 +90,13 @@ final class AuthAttemptRepository
         return new DateTimeImmutable($row['created_at'], new DateTimeZone('UTC'));
     }
 
-    public function oldestSubjectSince(string $subject, string $action, DateTimeImmutable $since): ?DateTimeImmutable
+    public function oldestSubjectSince(string $ip, string $subject, string $action, DateTimeImmutable $since): ?DateTimeImmutable
     {
         $select = $this->db->prepare(
-            'SELECT created_at FROM auth_attempts WHERE subject = :subject AND action = :action AND created_at >= :since ORDER BY created_at ASC LIMIT 1',
+            'SELECT created_at FROM auth_attempts WHERE ip = :ip AND subject = :subject AND action = :action AND created_at >= :since ORDER BY created_at ASC LIMIT 1',
         );
         $select->execute([
+            'ip' => $ip,
             'subject' => $subject,
             'action' => $action,
             'since' => $this->stamp($since),
@@ -116,24 +122,35 @@ final class AuthAttemptRepository
         ]);
     }
 
-    public function clearSubject(string $subject, string $action): void
+    public function clearSubject(string $ip, string $subject, string $action): void
     {
         $delete = $this->db->prepare(
-            'DELETE FROM auth_attempts WHERE subject = :subject AND action = :action',
+            'DELETE FROM auth_attempts WHERE ip = :ip AND subject = :subject AND action = :action',
         );
         $delete->execute([
+            'ip' => $ip,
             'subject' => $subject,
             'action' => $action,
         ]);
     }
 
-    public function lockSeconds(?DateTimeImmutable $oldest, DateTimeImmutable $now): int
+    public function limitFor(string $action): int
+    {
+        return $action === self::CSRF ? self::CSRF_LIMIT : self::LIMIT;
+    }
+
+    public function windowFor(string $action): int
+    {
+        return $action === self::CSRF ? self::CSRF_WINDOW_SECONDS : self::WINDOW_SECONDS;
+    }
+
+    public function lockSeconds(?DateTimeImmutable $oldest, DateTimeImmutable $now, int $windowSeconds): int
     {
         if ($oldest === null) {
-            return self::WINDOW_SECONDS;
+            return $windowSeconds;
         }
 
-        $seconds = $oldest->modify('+' . self::WINDOW_SECONDS . ' seconds')->getTimestamp() - $now->getTimestamp();
+        $seconds = $oldest->modify('+' . $windowSeconds . ' seconds')->getTimestamp() - $now->getTimestamp();
 
         return $seconds > 0 ? $seconds : 1;
     }

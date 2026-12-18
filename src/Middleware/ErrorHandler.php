@@ -14,8 +14,10 @@ final class ErrorHandler implements Middleware
     {
         try {
             return $next($request);
-        } catch (Throwable) {
-            return Response::error(500, 'internal_error', 'Internal server error');
+        } catch (Throwable $exception) {
+            error_log($exception->getMessage() . "\n" . $exception->getTraceAsString());
+
+            return Response::error(500, 'internal_error', 'Не получилось выполнить запрос');
         }
     }
 }

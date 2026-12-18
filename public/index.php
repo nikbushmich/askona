@@ -46,11 +46,12 @@ $auth = static function () use ($users, $attempts, $session): AuthController {
     );
 };
 
-$profile = static function () use ($users, $session): ProfileController {
+$profile = static function () use ($users, $session, $attempts): ProfileController {
     return new ProfileController(
         $users,
         new ProfileValidator(),
         $session,
+        $attempts,
     );
 };
 
@@ -76,7 +77,7 @@ $router->map('GET', '/api/csrf', $guard(
     },
 ));
 $router->map('POST', '/api/register', $guard(
-    [$csrf, $limit(AuthAttemptRepository::REGISTER, true)],
+    [$csrf, $limit(AuthAttemptRepository::REGISTER, false)],
     static function (Request $request) use ($auth): Response {
         return $auth()->register($request);
     },
@@ -100,19 +101,19 @@ $router->map('GET', '/api/me', $guard(
     },
 ));
 $router->map('PATCH', '/api/me', $guard(
-    [$requireUser, $csrf, $limit(AuthAttemptRepository::PROFILE, true)],
+    [$requireUser, $csrf, $limit(AuthAttemptRepository::PROFILE, false)],
     static function (Request $request) use ($profile): Response {
         return $profile()->update($request);
     },
 ));
 $router->map('PATCH', '/api/me/password', $guard(
-    [$requireUser, $csrf, $limit(AuthAttemptRepository::PASSWORD, true)],
+    [$requireUser, $csrf, $limit(AuthAttemptRepository::PASSWORD, false)],
     static function (Request $request) use ($auth): Response {
         return $auth()->changePassword($request);
     },
 ));
 $router->map('DELETE', '/api/me', $guard(
-    [$requireUser, $csrf, $limit(AuthAttemptRepository::DELETE, true)],
+    [$requireUser, $csrf, $limit(AuthAttemptRepository::DELETE, false)],
     static function (Request $request) use ($profile): Response {
         return $profile()->delete($request);
     },

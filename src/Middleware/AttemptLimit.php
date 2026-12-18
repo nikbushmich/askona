@@ -23,18 +23,20 @@ final class AttemptLimit implements Middleware
     {
         $ip = $request->clientIp();
         if ($ip === null) {
-            return Response::error(500, 'internal_error', 'Internal server error');
+            return Response::error(500, 'internal_error', 'Не получилось выполнить запрос');
         }
 
         $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
-        $since = $now->modify('-' . AuthAttemptRepository::WINDOW_SECONDS . ' seconds');
-        $this->attempts->forgetOlderThan($since);
+        $this->attempts->forgetOlderThan($now->modify('-' . AuthAttemptRepository::WINDOW_SECONDS . ' seconds'));
+        $window = $this->attempts->windowFor($this->action);
+        $since = $now->modify('-' . $window . ' seconds');
         $count = $this->attempts->countSince($ip, $this->action, $since);
-        if ($count >= AuthAttemptRepository::LIMIT) {
-            return Response::error(429, 'too_many_requests', 'Too many attempts', [
+        if ($count >= $this->attempts->limitFor($this->action)) {
+            return Response::error(429, 'too_many_requests', 'Слишком много попыток. Подождите.', [
                 'Retry-After' => (string) $this->attempts->lockSeconds(
                     $this->attempts->oldestSince($ip, $this->action, $since),
                     $now,
+                    $window,
                 ),
             ]);
         }

@@ -17,7 +17,7 @@ make up
 make migrate
 ```
 
-API отвечает на `http://localhost:8080`.
+API отвечает на `http://localhost:8080/api`. Форма: `make frontend`, затем `http://localhost:8080/login`.
 
 ## Команды
 
@@ -26,6 +26,7 @@ API отвечает на `http://localhost:8080`.
 | `make up` | Собрать образ и запустить окружение |
 | `make rebuild` | Пересобрать образ и пересоздать контейнеры |
 | `make migrate` | Накатить ещё не установленные миграции |
+| `make frontend` | Собрать форму в `frontend/dist` |
 | `make down` | Остановить контейнеры, том базы сохранить |
 | `make ps` | Показать состояние сервисов |
 

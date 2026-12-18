@@ -1,0 +1,123 @@
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #f3f4f6;
+  color: #1c1c1c;
+  font-family: system-ui, sans-serif;
+  line-height: 1.4;
+}
+
+main {
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 3rem;
+}
+
+h1 {
+  margin: 0 0 1.25rem;
+  font-size: 1.5rem;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin: 0 0 1rem;
+}
+
+nav a {
+  color: #243044;
+}
+
+nav a[aria-current='page'] {
+  font-weight: 650;
+  text-decoration: none;
+}
+
+nav form {
+  margin-left: auto;
+}
+
+nav button,
+nav .error {
+  margin-top: 0;
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+}
+
+section {
+  margin-bottom: 1rem;
+  padding: 1rem 1rem 1.1rem;
+  background: #fff;
+  border: 1px solid #e2e4e8;
+  border-radius: 8px;
+}
+
+label {
+  display: block;
+  margin: 0.75rem 0 0;
+  font-size: 0.85rem;
+}
+
+input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 0.25rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid #c8ccd4;
+  border-radius: 6px;
+  font: inherit;
+}
+
+input:focus {
+  outline: 2px solid #3d5a80;
+  border-color: #3d5a80;
+}
+
+button {
+  margin-top: 0.9rem;
+  padding: 0.45rem 0.8rem;
+  border: 0;
+  border-radius: 6px;
+  background: #243044;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+button.danger {
+  background: #fff;
+  color: #9b2c2c;
+  border: 1px solid #e4b4b4;
+}
+
+.error {
+  margin: 0.75rem 0 0;
+  color: #9b2c2c;
+  white-space: pre-line;
+}
+
+ul.error {
+  padding-left: 1.1rem;
+}
+
+.note {
+  margin: 0.75rem 0 0;
+  color: #3d5a40;
+}
+
+.hint {
+  margin: 0.35rem 0 0;
+  color: #5c6370;
+  font-size: 0.85rem;
+}
