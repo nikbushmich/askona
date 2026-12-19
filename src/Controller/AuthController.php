@@ -133,10 +133,14 @@ final class AuthController
 
         $version = $this->users->updatePassword(
             $credentials->id,
+            $credentials->passwordHash,
+            $credentials->sessionVersion,
             password_hash($change->newPassword, PASSWORD_DEFAULT),
         );
         if ($version === null) {
-            return $this->unauthenticated();
+            $this->session->discard();
+
+            return Response::error(401, 'unauthenticated', 'Пароль уже изменён. Войдите снова.');
         }
 
         $this->session->rememberVersion($version);

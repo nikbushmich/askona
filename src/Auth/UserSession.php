@@ -10,7 +10,11 @@ final class UserSession
 
     private const VERSION = 'session_version';
 
-    private const CSRF = 'csrf_token';
+    private const CSRF = 'csrf_tokens';
+
+    private const CSRF_LIMIT = 5;
+
+    private const CSRF_TTL = 900;
 
     public function start(int $userId, int $sessionVersion): void
     {
@@ -48,7 +52,15 @@ final class UserSession
         }
 
         $token = bin2hex(random_bytes(32));
-        $_SESSION[self::CSRF] = $token;
+        $tokens = $this->freshTokens();
+        $tokens[] = [
+            'token' => $token,
+            'issued_at' => time(),
+        ];
+        if (count($tokens) > self::CSRF_LIMIT) {
+            $tokens = array_slice($tokens, -self::CSRF_LIMIT);
+        }
+        $_SESSION[self::CSRF] = $tokens;
 
         return $token;
     }
@@ -59,14 +71,52 @@ final class UserSession
             return false;
         }
 
-        $stored = $_SESSION[self::CSRF] ?? null;
-        if (!is_string($stored) || $stored === '' || !hash_equals($stored, $token)) {
-            return false;
+        $tokens = $this->freshTokens();
+        $matched = false;
+        $kept = [];
+        foreach ($tokens as $stored) {
+            if (!$matched && hash_equals($stored['token'], $token)) {
+                $matched = true;
+                continue;
+            }
+            $kept[] = $stored;
+        }
+        $_SESSION[self::CSRF] = $kept;
+
+        return $matched;
+    }
+
+    /**
+     * @return list<array{token: string, issued_at: int}>
+     */
+    private function freshTokens(): array
+    {
+        $stored = $_SESSION[self::CSRF] ?? [];
+        if (!is_array($stored)) {
+            return [];
         }
 
-        unset($_SESSION[self::CSRF]);
+        $now = time();
+        $tokens = [];
+        foreach ($stored as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $value = $item['token'] ?? null;
+            $issuedAt = $item['issued_at'] ?? null;
+            if (!is_string($value) || $value === '' || !is_int($issuedAt)) {
+                continue;
+            }
+            if ($issuedAt + self::CSRF_TTL < $now) {
+                continue;
+            }
+            $tokens[] = [
+                'token' => $value,
+                'issued_at' => $issuedAt,
+            ];
+        }
 
-        return true;
+        return $tokens;
     }
 
     public function regenerate(): void

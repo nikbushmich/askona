@@ -104,17 +104,24 @@ final class UserRepository
         return $user;
     }
 
-    public function updatePassword(int $id, string $passwordHash): ?int
+    public function updatePassword(int $id, string $currentHash, int $expectedVersion, string $passwordHash): ?int
     {
         $update = $this->db->prepare(
-            'UPDATE users SET password_hash = :password_hash, session_version = session_version + 1 WHERE id = :id',
+            'UPDATE users
+             SET password_hash = :password_hash, session_version = session_version + 1
+             WHERE id = :id AND password_hash = :current_hash AND session_version = :expected_version',
         );
         $update->execute([
             'password_hash' => $passwordHash,
             'id' => $id,
+            'current_hash' => $currentHash,
+            'expected_version' => $expectedVersion,
         ]);
+        if ($update->rowCount() !== 1) {
+            return null;
+        }
 
-        return $this->sessionVersion($id);
+        return $expectedVersion + 1;
     }
 
     public function delete(int $id): void

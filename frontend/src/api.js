@@ -31,7 +31,7 @@ export async function api(path, { method = 'GET', body, token } = {}) {
   if (!response.ok) {
     const error = data && typeof data.error === 'object' && data.error !== null ? data.error : {};
     const fields = error.fields && typeof error.fields === 'object' ? error.fields : {};
-    const message = typeof error.message === 'string' ? error.message : 'Request failed';
+    const message = typeof error.message === 'string' ? error.message : 'Не получилось выполнить запрос';
     throw new ApiError(message, response.status, fields);
   }
 
