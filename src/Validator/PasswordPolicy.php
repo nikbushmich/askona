@@ -36,7 +36,7 @@ final class PasswordPolicy
 
     private static function length(string $value): int
     {
-        $count = preg_match_all('/./u', $value);
+        $count = preg_match_all('/./us', $value);
 
         return $count === false ? 0 : $count;
     }

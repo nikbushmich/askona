@@ -36,7 +36,9 @@ final class RegistrationValidator
             $errors['name'] = 'Укажите имя';
         } else {
             $name = trim($rawName);
-            if (self::length($name) > 255) {
+            if (preg_match('/\p{Cc}/u', $name) === 1) {
+                $errors['name'] = 'В имени недопустимые символы';
+            } elseif (self::length($name) > 255) {
                 $errors['name'] = 'Имя слишком длинное';
             }
         }
@@ -57,7 +59,7 @@ final class RegistrationValidator
 
     private static function length(string $value): int
     {
-        $count = preg_match_all('/./u', $value);
+        $count = preg_match_all('/./us', $value);
 
         return $count === false ? 0 : $count;
     }
